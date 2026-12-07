@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigma-Umgebungen der Binomialverteilung</title>
+<style>
+:root {
+  --bg: #1a1a1a;
+  --panel: #262626;
+  --panel2: #303030;
+  --text: #f2f2f2;
+  --text-soft: #b5b5b5;
+  --accent: #4da3ff;
+  --hl: #4da3ff;
+  --band: rgba(77, 163, 255, 0.13);
+  --bar-off: #555;
+  --grid: #3a3a3a;
+  --mu: #ffb300;
+  --ok: #4caf50;
+  --warn: #ffb300;
+  --bad: #ef5350;
+  --logo: #888;
+  --logo-opacity: 0.4;
+  --font-base: 28px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+#stage {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  color: var(--text); font-size: var(--font-base);
+  display: grid; grid-template-rows: auto 1fr auto; gap: 12px;
+  padding: 12px 16px 16px;
+}
+header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+h1 { font-size: 34px; margin: 0; font-weight: 700; }
+.presets { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.presets button {
+  font: inherit; font-size: 22px; padding: 6px 14px; border-radius: 10px; cursor: pointer;
+  background: var(--panel); color: var(--text-soft); border: 2px solid var(--panel2); min-height: 48px;
+}
+.presets button:active { background: var(--accent); color: #0d1b2a; }
+
+main { display: grid; grid-template-columns: 1fr minmax(360px, 27%); gap: 16px; min-height: 0; }
+#chartbox { background: var(--panel); border-radius: 14px; min-height: 0; position: relative; overflow: hidden; }
+#chart { display: block; position: absolute; inset: 0; }
+#chart text { fill: var(--text-soft); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+aside { background: var(--panel); border-radius: 14px; padding: 8px 16px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+.ctl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ctl-head label { font-weight: 700; font-size: 32px; font-style: italic; font-family: "Times New Roman", serif; }
+.num {
+  font: inherit; font-size: 30px; width: 130px; text-align: right; padding: 2px 8px;
+  background: var(--bg); color: var(--text); border: 2px solid var(--panel2); border-radius: 8px;
+}
+.num:focus { outline: 3px solid var(--accent); }
+.ctl-slide { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.pm {
+  font: inherit; font-size: 28px; width: 46px; height: 46px; flex: none; border-radius: 10px;
+  border: none; background: var(--panel2); color: var(--text); cursor: pointer; line-height: 1;
+}
+.pm:active { background: var(--accent); color: #000; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 42px; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; background: var(--panel2); border-radius: 5px; }
+input[type=range]::-moz-range-track { height: 10px; background: var(--panel2); border-radius: 5px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 38px; margin-top: -14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--text); }
+input[type=range]::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); border: 3px solid var(--text); }
+
+.seg { display: flex; border-radius: 10px; overflow: hidden; border: 2px solid var(--panel2); margin-top: 4px; }
+.seg button { font: inherit; font-size: 22px; flex: 1; padding: 6px 4px; border: none; cursor: pointer; background: var(--panel); color: var(--text-soft); min-height: 46px; }
+.seg button + button { border-left: 2px solid var(--panel2); }
+.seg button.active { background: var(--accent); color: #0d1b2a; font-weight: 700; }
+.cgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.cgrid button { font: inherit; font-size: 22px; padding: 4px; border-radius: 8px; border: 2px solid var(--panel2); background: var(--panel2); color: var(--text); cursor: pointer; min-height: 44px; }
+.cgrid button.active { background: var(--hl); color: #0d1b2a; font-weight: 700; border-color: var(--hl); }
+.sub { font-size: 20px; color: var(--text-soft); margin-top: 4px; }
+
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.btn {
+  font: inherit; font-size: 22px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--panel2);
+  background: var(--panel2); color: var(--text); cursor: pointer; min-height: 46px; flex: 1 1 auto;
+}
+.btn.sim { background: var(--ok); border-color: var(--ok); color: #0f1f10; font-weight: 700; }
+.btn.hide { background: var(--warn); border-color: var(--warn); color: #1a1a1a; font-weight: 700; flex-basis: 100%; }
+.btn.tog[aria-pressed=false] { background: transparent; color: var(--text-soft); }
+.btn.tog[aria-pressed=true]::before { content: "✓ "; }
+
+#formula { background: var(--panel); border-radius: 14px; padding: 10px 22px; min-height: 170px; font-size: 29px; line-height: 1.45; }
+#formula .line { display: block; }
+#formula .soft { color: var(--text-soft); font-size: 24px; }
+#formula .hl { color: var(--hl); font-weight: 700; }
+#formula .mu { color: var(--mu); font-weight: 700; }
+#formula .ok { color: var(--ok); font-weight: 700; }
+#formula .bad { color: var(--bad); font-weight: 700; }
+#formula .big { font-size: 34px; }
+#formula .cover { color: var(--text-soft); letter-spacing: 2px; }
+
+#logo { position: fixed; right: 12px; bottom: 6px; font-size: 16px; color: var(--logo); opacity: var(--logo-opacity); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+<header>
+  <h1>Sigma-Umgebungen</h1>
+  <div class="presets" id="presets">
+    <button data-n="100" data-p="0.5" data-mode="d" data-d="10">Wette: 100 Würfe</button>
+    <button data-n="400" data-p="0.5" data-mode="d" data-d="20">Wette: 400 Würfe</button>
+    <button data-n="400" data-p="0.2" data-mode="c" data-c="2">Bäckerei (400; 0,2)</button>
+    <button data-n="20" data-p="0.05" data-mode="c" data-c="1">n = 20, p = 0,05</button>
+  </div>
+</header>
+
+<main>
+  <div id="chartbox"><svg id="chart" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <aside>
+    <div class="ctl">
+      <div class="ctl-head"><label for="num-n">n</label><input class="num" id="num-n" inputmode="numeric"></div>
+      <div class="ctl-slide"><button class="pm" data-key="n" data-d="-1">−</button><input type="range" id="rng-n" min="1" max="500" step="1"><button class="pm" data-key="n" data-d="1">+</button></div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-head"><label for="num-p">p</label><input class="num" id="num-p" inputmode="text" title="Dezimalzahl (0,73) oder Bruch (1/6)"></div>
+      <div class="ctl-slide"><button class="pm" data-key="p" data-d="-0.01">−</button><input type="range" id="rng-p" min="0" max="1" step="0.01"><button class="pm" data-key="p" data-d="0.01">+</button></div>
+    </div>
+    <div class="ctl">
+      <div class="seg" id="seg-mode"><button data-mode="c">μ ± c·σ</button><button data-mode="d">μ ± d</button></div>
+      <div id="box-c">
+        <div class="cgrid" id="cgrid">
+          <button data-c="1">1σ</button><button data-c="2">2σ</button><button data-c="3">3σ</button>
+          <button data-c="1.64">1,64σ</button><button data-c="1.96">1,96σ</button><button data-c="2.58">2,58σ</button>
+        </div>
+        <div class="ctl-head" style="margin-top:6px"><label for="num-c">c</label><input class="num" id="num-c" inputmode="decimal"></div>
+        <div class="ctl-slide"><button class="pm" data-key="c" data-d="-0.01">−</button><input type="range" id="rng-c" min="0" max="4" step="0.01"><button class="pm" data-key="c" data-d="0.01">+</button></div>
+      </div>
+      <div id="box-d">
+        <div class="ctl-head" style="margin-top:6px"><label for="num-d">d</label><input class="num" id="num-d" inputmode="numeric"></div>
+        <div class="ctl-slide"><button class="pm" data-key="d" data-d="-1">−</button><input type="range" id="rng-d" min="0" max="50" step="1"><button class="pm" data-key="d" data-d="1">+</button></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn sim" id="btn-sim1">+1 Kette</button>
+      <button class="btn sim" id="btn-sim20">+20 Ketten</button>
+      <button class="btn" id="btn-clear">Simulation löschen</button>
+      <button class="btn tog" id="tog-lines" aria-pressed="true">σ-Linien</button>
+      <button class="btn tog" id="tog-band" aria-pressed="true">Umgebung</button>
+      <button class="btn hide" id="btn-hide">Werte verdecken</button>
+    </div>
+  </aside>
+</main>
+
+<section id="formula"></section>
+</div>
+<div id="logo">© Fi</div>
+
+<script>
+"use strict";
+const S = { n: 100, p: 0.5, pFrac: null, mode: "c", c: 1, d: 10, lines: true, band: true, hidden: false, sims: [], queue: 0, timer: null };
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const EPS = 1e-9;
+
+/* ---------- Mathematik ---------- */
+function pmf(n, p) {
+  const lf = [0];
+  for (let i = 1; i <= n; i++) lf[i] = lf[i - 1] + Math.log(i);
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    if (p === 0) out.push(i === 0 ? 1 : 0);
+    else if (p === 1) out.push(i === n ? 1 : 0);
+    else out.push(Math.exp(lf[n] - lf[i] - lf[n - i] + i * Math.log(p) + (n - i) * Math.log(1 - p)));
+  }
+  return out;
+}
+const mu = () => S.n * S.p;
+const sigma = () => Math.sqrt(S.n * S.p * (1 - S.p));
+function halfWidth() { return S.mode === "c" ? S.c * sigma() : S.d; }
+/* ganzzahlige Grenzen: untere aufrunden, obere abrunden */
+function bounds() {
+  const m = mu(), h = halfWidth();
+  return [clamp(Math.ceil(m - h - EPS), 0, S.n), clamp(Math.floor(m + h + EPS), 0, S.n), m - h, m + h];
+}
+function cdf(P, k) { let s = 0; for (let i = 0; i <= k && i < P.length; i++) s += P[i]; return s; }
+function sigmaRule(c) {
+  const t = { "1": "68,3 %", "1.64": "90,0 %", "1.96": "95,0 %", "2": "95,4 %", "2.58": "99,0 %", "3": "99,7 %" };
+  return t[String(Math.round(c * 100) / 100)] || null;
+}
+const fmt = (x, d = 4) => x.toFixed(d).replace(".", ",");
+const fmtS = x => String(parseFloat(x.toFixed(4))).replace(".", ",");
+const fmtR = (x, d = 2) => String(parseFloat(x.toFixed(d))).replace(".", ",");
+const pct = x => (x * 100).toFixed(1).replace(".", ",") + " %";
+function pStr() { return S.pFrac ? `${S.pFrac[0]}/${S.pFrac[1]}` : fmtS(S.p); }
+function qStr() { return S.pFrac ? `${S.pFrac[1] - S.pFrac[0]}/${S.pFrac[1]}` : fmtS(1 - S.p); }
+
+/* ---------- Simulation ---------- */
+function oneChain() { let k = 0; for (let i = 0; i < S.n; i++) if (Math.random() < S.p) k++; return k; }
+function simulate(count) {
+  S.queue += count;
+  if (S.timer) return;
+  S.timer = setInterval(() => {
+    if (S.queue <= 0) { clearInterval(S.timer); S.timer = null; return; }
+    S.sims.push(oneChain()); S.queue--; render();
+  }, count > 1 ? 90 : 10);
+}
+function clearSims() { S.sims = []; S.queue = 0; if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+
+/* ---------- Einstellungen ---------- */
+function setVal(key, v) {
+  if (!isFinite(v)) { render(); return; }
+  if (key === "n") { const nn = clamp(Math.round(v), 1, 2000); if (nn !== S.n) clearSims(); S.n = nn; }
+  if (key === "p") { const pp = clamp(Math.round(v * 10000) / 10000, 0, 1); if (pp !== S.p) clearSims(); S.p = pp; S.pFrac = null; }
+  if (key === "c") { S.c = clamp(Math.round(v * 100) / 100, 0, 4); S.mode = "c"; }
+  if (key === "d") { S.d = clamp(Math.round(v), 0, S.n); S.mode = "d"; }
+  render();
+}
+function setPText(txt) {
+  const t = txt.trim().replace(/,/g, ".");
+  const m = t.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (m && +m[2] > 0 && +m[1] <= +m[2]) { clearSims(); S.p = +m[1] / +m[2]; S.pFrac = [+m[1], +m[2]]; render(); return; }
+  setVal("p", parseFloat(t));
+}
+
+/* ---------- Zeichnen ---------- */
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+function niceStep(max, target) {
+  const raw = max / target, pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= raw) return m * pow;
+  return 10 * pow;
+}
+
+function drawChart() {
+  const svg = $("chart"), box = $("chartbox");
+  const W = box.clientWidth, H = box.clientHeight;
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  if (W < 50 || H < 50) return;
+
+  const P = pmf(S.n, S.p), m = mu(), s = sigma();
+  const [lo, hi, rl, rr] = bounds();
+
+  // sichtbarer Bereich: mindestens mu ± 4,2 sigma, mindestens 12 Werte, Simulationen und Umgebung immer sichtbar
+  let half = Math.max(4.2 * s, 6, halfWidth() + 2);
+  let x0 = Math.floor(m - half), x1 = Math.ceil(m + half);
+  for (const k of S.sims) { x0 = Math.min(x0, k - 1); x1 = Math.max(x1, k + 1); }
+  x0 = clamp(x0, 0, S.n); x1 = clamp(x1, 0, S.n);
+  if (x1 - x0 < 10) { x0 = clamp(Math.min(x0, S.n - 10), 0, S.n); x1 = clamp(x0 + 10, 0, S.n); }
+  const count = x1 - x0 + 1;
+
+  const hasSims = S.sims.length > 0;
+  const dotH = hasSims ? Math.min(170, H * 0.24) : 0;
+  const mg = { l: 100, r: 28, t: 30 + dotH, b: 78 };
+  const pw = W - mg.l - mg.r, ph = H - mg.t - mg.b;
+  const slot = pw / count;
+  const xC = v => mg.l + (v - x0 + 0.5) * slot;      // Mitte des Balkens zu Wert v (auch für reelle v)
+  let ymax = Math.max(...P.slice(x0, x1 + 1)) * 1.08;
+  if (ymax <= 0) ymax = 1;
+  const yS = v => mg.t + ph - (v / ymax) * ph;
+
+  // Umgebung als Band (stetige Grenzen mu ± h)
+  if (S.band && !S.hidden) {
+    const a = Math.max(xC(rl), mg.l), b = Math.min(xC(rr), mg.l + pw);
+    if (b > a) el("rect", { x: a, y: mg.t - 6, width: b - a, height: ph + 6, fill: css("--band") }, svg);
+  }
+
+  // Gitter + y-Achse
+  const step = niceStep(ymax, 5);
+  for (let v = 0; v <= ymax + 1e-12; v += step) {
+    const y = yS(v);
+    el("line", { x1: mg.l, x2: mg.l + pw, y1: y, y2: y, stroke: css("--grid"), "stroke-width": 1 }, svg);
+    el("text", { x: mg.l - 12, y: y + 8, "text-anchor": "end", "font-size": 21 }, svg, fmtS(v));
+  }
+  el("text", { x: 14, y: mg.t - 10, "font-size": 21 }, svg, "P(X = k)");
+
+  // Balken
+  const bw = count > 70 ? slot * 0.96 : slot * 0.86;
+  for (let i = x0; i <= x1; i++) {
+    const inside = !S.hidden && S.band && i >= lo && i <= hi;
+    const x = xC(i) - bw / 2, y = yS(P[i]);
+    el("rect", { x, y, width: Math.max(bw, 1), height: mg.t + ph - y, fill: inside ? css("--hl") : css("--bar-off") }, svg);
+  }
+
+  // x-Achse
+  el("line", { x1: mg.l, x2: mg.l + pw, y1: mg.t + ph, y2: mg.t + ph, stroke: css("--text-soft"), "stroke-width": 2 }, svg);
+  const lstep = [1, 2, 5, 10, 20, 25, 50, 100].find(st => slot * st >= 40) || 100;
+  const marks = new Set(); if (!S.hidden && S.band) { marks.add(lo); marks.add(hi); }
+  for (let i = x0; i <= x1; i++) {
+    const isB = marks.has(i);
+    if (i % lstep !== 0 && !isB) continue;
+    if (!isB && [...marks].some(j => j !== i && Math.abs(i - j) * slot < 36)) continue;
+    const t = el("text", { x: xC(i), y: mg.t + ph + 30, "text-anchor": "middle", "font-size": isB ? 25 : 21 }, svg, i);
+    if (isB) { t.style.fill = css("--hl"); t.style.fontWeight = "700"; }
+  }
+  el("text", { x: mg.l + pw / 2, y: H - 10, "text-anchor": "middle", "font-size": 21 }, svg, "k  (Anzahl der Treffer)");
+
+  // mu und sigma-Linien
+  if (!S.hidden) {
+    const yTop = mg.t - 4, yBot = mg.t + ph;
+    if (S.lines) {
+      for (const k of [-3, -2, -1, 1, 2, 3]) {
+        const v = m + k * s, x = xC(v);
+        if (x < mg.l || x > mg.l + pw) continue;
+        el("line", { x1: x, x2: x, y1: yTop + 22, y2: yBot, stroke: css("--text-soft"), "stroke-width": 2, "stroke-dasharray": "7 6" }, svg);
+        const lab = (k < 0 ? "μ−" : "μ+") + (Math.abs(k) === 1 ? "" : Math.abs(k)) + "σ";
+        el("text", { x, y: yTop + 16, "text-anchor": "middle", "font-size": 21 }, svg, lab);
+      }
+    }
+    const xm = xC(m);
+    el("line", { x1: xm, x2: xm, y1: yTop + 22, y2: yBot, stroke: css("--mu"), "stroke-width": 3 }, svg);
+    const tm = el("text", { x: xm, y: yTop + 16, "text-anchor": "middle", "font-size": 23 }, svg, "μ");
+    tm.style.fill = css("--mu"); tm.style.fontWeight = "700";
+  }
+
+  // Simulationsergebnisse als Punktdiagramm oberhalb
+  if (hasSims) {
+    const top = 14, base = top + dotH - 18;
+    el("line", { x1: mg.l, x2: mg.l + pw, y1: base + 8, y2: base + 8, stroke: css("--grid"), "stroke-width": 2 }, svg);
+    const cnt = {};
+    const r = clamp(slot * 0.38, 4, 11);
+    const maxStack = Math.max(1, Math.floor((dotH - 26) / (2 * r + 2)));
+    S.sims.forEach((k, idx) => {
+      cnt[k] = (cnt[k] || 0) + 1;
+      const level = (cnt[k] - 1) % maxStack;
+      const y = base - level * (2 * r + 2);
+      const inside = k >= lo && k <= hi;
+      const last = idx === S.sims.length - 1;
+      el("circle", { cx: xC(k), cy: y, r, fill: S.hidden ? css("--text-soft") : (inside ? css("--ok") : css("--bad")),
+        stroke: last ? css("--text") : "none", "stroke-width": 3 }, svg);
+    });
+    const t = el("text", { x: 14, y: top + 24, "font-size": 21 }, svg, "Simulation");
+    t.style.fill = css("--text");
+  }
+}
+
+/* ---------- Formel ---------- */
+function drawFormula() {
+  const P = pmf(S.n, S.p), m = mu(), s = sigma();
+  const [lo, hi, rl, rr] = bounds();
+  const lines = [];
+  const cov = '<span class="cover">▒▒▒</span>';
+  const lap = s > 3 ? `<span class="ok">σ ≈ ${fmtR(s)} &gt; 3 ✓</span> Laplace-Bedingung erfüllt: Sigma-Regeln anwendbar`
+                    : `<span class="bad">σ ≈ ${fmtR(s)} ≤ 3 ✗</span> Laplace-Bedingung verletzt: Sigma-Regeln passen nur grob`;
+  if (S.hidden) {
+    lines.push(`<div class="line"><span class="mu">μ</span> = ${cov} &nbsp;&nbsp; σ = ${cov}</div>`);
+    lines.push(`<div class="line soft">Schätzen Sie: Wo liegt μ? Wie breit ist σ? (Etwa zwei Drittel der Säulenfläche liegen zwischen μ − σ und μ + σ.)</div>`);
+  } else {
+    lines.push(`<div class="line"><span class="mu">μ</span> = n · p = ${S.n} · ${pStr()} = <span class="mu">${fmtR(m, 4)}</span>
+      &nbsp;&nbsp;&nbsp; σ = √(n · p · (1 − p)) = √(${S.n} · ${pStr()} · ${qStr()}) ≈ <span class="hl">${fmtR(s, 3)}</span>
+</div>`);
+    lines.push(`<div class="line soft">${lap}</div>`);
+    if (S.band) {
+      const label = S.mode === "c" ? `μ ± ${fmtR(S.c)}σ` : `μ ± ${S.d}`;
+      const inS = S.mode === "d" && s > 0 ? `<span class="soft">&nbsp;(d = ${fmtR(S.d / s)}σ)</span>` : "";
+      const tot = cdf(P, hi) - cdf(P, lo - 1);
+      lines.push(`<div class="line">${label} = [${fmtR(rl)} ; ${fmtR(rr)}]${inS} &nbsp;⟶&nbsp; ganzzahlig: <span class="hl">${lo} ≤ X ≤ ${hi}</span></div>`);
+      const rule = S.mode === "c" ? sigmaRule(S.c) : null;
+      const cmp = rule ? `&nbsp;&nbsp;<span class="soft">Sigma-Regel: ≈ ${rule}</span>` : "";
+      lines.push(`<div class="line">P(${lo} ≤ X ≤ ${hi}) = P(X ≤ ${hi}) − P(X ≤ ${lo - 1}) = ${fmt(cdf(P, hi))} − ${fmt(cdf(P, lo - 1))} ≈ <span class="hl big">${fmt(tot)}</span> = <span class="hl big">${pct(tot)}</span>${cmp}</div>`);
+    }
+  }
+  if (S.sims.length) {
+    const N = S.sims.length;
+    const inside = S.sims.filter(k => k >= lo && k <= hi).length;
+    const last = S.sims[N - 1];
+    let t = `<span class="soft">Simulation: ${N} Ketten, zuletzt <b style="color:var(--text)">${last}</b> Treffer</span>`;
+    if (!S.hidden && S.band) t += ` &nbsp; <span class="ok">✓ ${inside}</span> im Bereich, <span class="bad">✗ ${N - inside}</span> außerhalb <span class="soft">(${pct(inside / N)})</span>`;
+    lines.push(`<div class="line">${t}</div>`);
+    if (S.mode === "d") {
+      const dev = S.sims.map(k => Math.abs(k - m)).sort((a, b) => a - b);
+      const show = dev.length > 30 ? dev.slice(-30) : dev;
+      const need = dev[Math.max(0, Math.ceil(N * 0.95) - 1)];
+      lines.push(`<div class="line soft">Abstände |k − μ| sortiert${dev.length > 30 ? " (größte 30)" : ""}: ${show.map(x => fmtR(x)).join("  ")}
+        &nbsp;→ höchstens 5 % daneben ab d = <b style="color:var(--text)">${fmtR(Math.ceil(need - EPS))}</b></div>`);
+    }
+  }
+  $("formula").innerHTML = lines.join("");
+}
+
+/* ---------- Bedienelemente ---------- */
+function syncControls() {
+  $("rng-n").value = Math.min(S.n, 500); $("num-n").value = S.n;
+  $("rng-p").value = S.p; $("num-p").value = pStr();
+  $("rng-c").value = S.c; $("num-c").value = fmtR(S.c);
+  $("rng-d").max = Math.max(10, Math.min(S.n, Math.ceil(5 * sigma()) + 5)); $("rng-d").value = S.d; $("num-d").value = S.d;
+  document.querySelectorAll("#seg-mode button").forEach(b => b.classList.toggle("active", b.dataset.mode === S.mode));
+  document.querySelectorAll("#cgrid button").forEach(b => b.classList.toggle("active", S.mode === "c" && Math.abs(+b.dataset.c - S.c) < 1e-9));
+  $("box-c").style.display = S.mode === "c" ? "" : "none";
+  $("box-d").style.display = S.mode === "d" ? "" : "none";
+  $("tog-lines").setAttribute("aria-pressed", S.lines);
+  $("tog-band").setAttribute("aria-pressed", S.band);
+  $("btn-hide").textContent = S.hidden ? "Aufdecken" : "Werte verdecken";
+}
+function render() { syncControls(); drawChart(); drawFormula(); }
+
+for (const key of ["n", "c", "d"]) {
+  $("rng-" + key).addEventListener("input", e => setVal(key, parseFloat(e.target.value)));
+  $("num-" + key).addEventListener("change", e => setVal(key, parseFloat(e.target.value.replace(",", "."))));
+}
+$("rng-p").addEventListener("input", e => setVal("p", parseFloat(e.target.value)));
+$("num-p").addEventListener("change", e => setPText(e.target.value));
+document.querySelectorAll(".num").forEach(inp => inp.addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); }));
+document.querySelectorAll(".pm[data-key]").forEach(b => b.addEventListener("click", () => {
+  const key = b.dataset.key; setVal(key, S[key] + parseFloat(b.dataset.d));
+}));
+document.querySelectorAll("#seg-mode button").forEach(b => b.addEventListener("click", () => { S.mode = b.dataset.mode; render(); }));
+document.querySelectorAll("#cgrid button").forEach(b => b.addEventListener("click", () => setVal("c", +b.dataset.c)));
+document.querySelectorAll("#presets button").forEach(b => b.addEventListener("click", () => {
+  clearSims();
+  S.n = +b.dataset.n; S.p = +b.dataset.p; S.pFrac = null; S.mode = b.dataset.mode;
+  if (b.dataset.c) S.c = +b.dataset.c;
+  if (b.dataset.d) S.d = +b.dataset.d;
+  render();
+}));
+$("btn-sim1").addEventListener("click", () => simulate(1));
+$("btn-sim20").addEventListener("click", () => simulate(20));
+$("btn-clear").addEventListener("click", () => { clearSims(); render(); });
+$("tog-lines").addEventListener("click", () => { S.lines = !S.lines; render(); });
+$("tog-band").addEventListener("click", () => { S.band = !S.band; render(); });
+$("btn-hide").addEventListener("click", () => { S.hidden = !S.hidden; render(); });
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") { e.preventDefault(); S.mode === "c" ? setVal("c", S.c + 0.01) : setVal("d", S.d + 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); S.mode === "c" ? setVal("c", S.c - 0.01) : setVal("d", S.d - 1); }
+  else if (e.key === "v" || e.key === "V") { S.hidden = !S.hidden; render(); }
+  else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); simulate(1); }
+});
+
+/* Bühne skalieren: Layout für mind. 1600 × 1000, auf kleinere Bildschirme verkleinert */
+function fitStage() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const u = Math.min(W / 1600, H / 1000, 1);
+  const st = $("stage");
+  st.style.width = (W / u) + "px"; st.style.height = (H / u) + "px";
+  st.style.transform = `scale(${u})`;
+}
+window.addEventListener("resize", fitStage);
+fitStage();
+new ResizeObserver(() => drawChart()).observe($("chartbox"));
+render();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Stundenraster V8.1</title>
+<title>Stundenraster V9</title>
 <style>
 body{font-family:Arial,sans-serif;max-width:1150px;margin:20px auto;padding:0 10px}
 .toolbar,.entry{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
@@ -79,6 +79,55 @@ tr:hover .act button{background:#fff}
 #info{color:#555;font-size:14px}
 button:disabled{opacity:.4;cursor:default}
 
+
+/* ===== V9: Bandlayout – Kopfzeile je Phase, Bemerkung über die volle Breite ===== */
+table,tbody{display:block}
+thead{display:none}
+tbody tr{display:grid;grid-template-columns:118px 1fr 74px 70px 112px;
+         border:1px solid #aaa;border-top:2px solid #555;margin-top:-1px;background:#fff}
+tbody td{border:none}
+tr>td.uhr{grid-column:1;grid-row:1;font-weight:bold;padding-top:7px}
+tr>td.ein{grid-column:2;grid-row:1;width:auto;font-weight:bold}
+tr>td.min{grid-column:3;grid-row:1;width:auto;display:flex;align-items:baseline}
+tr>td.min::after{content:"min";color:#666;font-size:.85em;margin-left:2px}
+tr>td.r{grid-column:4;grid-row:1;width:auto;padding-top:7px}
+tr>td.r:not(:empty)::before{content:"Rest ";font-size:.75em}
+tr>td.act{grid-column:5;grid-row:1;width:auto}
+tr>td.bemzelle{grid-column:1/-1;grid-row:2;padding:0 6px 6px 6px}
+tr.forts>td:nth-child(4),tr.pause>td:nth-child(4){display:none}
+tr.pause>td.min{font-weight:normal}
+tr.forts>td.min::after{content:none}
+tr.ueber>td.r::before{content:none!important}
+tr.pause>td.ein{font-weight:normal;padding-top:7px}
+tr.pause>td.min{padding-top:7px}
+tr.forts>td.ein{padding-top:7px}
+tr.notiz>td.bemzelle{grid-column:2/5;grid-row:1;padding:4px 5px}
+tr.notiz>td.uhr{font-weight:normal;padding-top:4px}
+tr.schluss>td.ein{grid-column:2/5;font-weight:normal}
+tr.pause,tr.pause td{background:#fff2b8}
+tr.notiz,tr.forts,tr.schluss,tr.ueber{background:inherit}
+tr.notiz{background:#eef4ff} tr.forts{background:#fafafa}
+tr.schluss{background:#efefef} tr.ueber{background:#fdeaea}
+
+/* ===== V9: gegliederte Bemerkung (L | S+M nebeneinander, A hervorgehoben) ===== */
+.g{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:3px}
+.g>.z{grid-column:1/-1;display:grid;grid-template-columns:3.3em 1fr;align-items:baseline}
+.g>.z-L{grid-column:1}
+.g>.rechts{grid-column:2;display:flex;flex-direction:column;gap:2px;
+           border-left:1px solid #ccc;padding-left:10px}
+.g>.z-L.allein{grid-column:1/-1}
+.rechts>.z{display:grid;grid-template-columns:2em 1fr;align-items:baseline}
+.z-TB{align-items:start!important}
+.z>.k{white-space:nowrap;font-weight:bold;font-size:.78em;color:#555;letter-spacing:.5px}
+.z>.t{min-width:0}
+.z-A,.z-O{background:#f3f3f3;border-left:3px solid #333;padding:3px 6px 3px 5px;border-radius:0 3px 3px 0}
+.z-O{border-left-color:#999;background:none}
+.z-M>.t{color:#444;font-size:.92em}
+.z-Lsg>.t{color:#555;font-size:.85em}
+.z-TB>.t>pre{border:1px solid #888;border-radius:3px;padding:4px 8px;margin:1px 0!important;
+            white-space:pre;overflow-x:auto;display:inline-block;max-width:100%;box-sizing:border-box;background:#fff}
+.vor{grid-column:1/-1}
+
 @page{size:A4;margin:10mm}
 
 @media print{
@@ -101,13 +150,22 @@ button:disabled{opacity:.4;cursor:default}
  tr.ueber td{background:none}
  tr.notiz td{background:none}
  tr.schluss td{background:none;border-top:2px solid #333}
- tr{break-inside:avoid;page-break-inside:avoid}
+ tbody tr{grid-template-columns:11% 1fr 12% 10%;break-inside:avoid;page-break-inside:avoid}
+ thead{display:none!important}
+ tr>td.act{display:none!important}
+ tr>td.bemzelle{padding:0 5px 4px 5px}
+ tr.notiz>td.bemzelle{grid-column:2/-1}
+ tr.schluss>td.ein{grid-column:2/-1}
+ tr.pause,tr.pause td,tr.notiz,tr.forts,tr.schluss,tr.ueber{background:none}
+ .z-A{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .z-TB>.t>pre{overflow:visible}
+
  thead{display:table-header-group}
 }
 </style>
 </head>
 <body>
-<h2>Stundenraster V8.1</h2>
+<h2>Stundenraster V9</h2>
 
 <div class="toolbar"><label id="titelzeile">Titel: <input id="titel" placeholder="optional"></label></div>
 
@@ -183,9 +241,34 @@ function wachse(el){
 }
 const wachseAlle=()=>tb.querySelectorAll("textarea").forEach(wachse);
 
+
+/* ---------- V9: Bemerkung in beschriftete Zeilen gliedern ---------- */
+const KUERZEL=/(?:^|<br\s*\/?>|(?<=<\/pre>))\s*<b>(L|A|S|M|O-Ton[^<:]*|TB[^<:]*|Lsg|Lösung(?:en)?):<\/b>/g;
+function gliedere(bem){
+ bem=String(bem||"");
+ const m=[...bem.matchAll(KUERZEL)];
+ if(!m.length) return bem;                          // Packliste, Reserve usw.: unverändert
+ const teile=m.map((x,j)=>{
+  const ende=j+1<m.length?m[j+1].index:bem.length;
+  const text=bem.slice(x.index+x[0].length,ende).replace(/(\s*<br\s*\/?>\s*)+$/,"").trim();
+  const k=x[1], art=k.startsWith("O-Ton")?"O":k.startsWith("TB")?"TB":k.startsWith("L")&&k!=="L"?"Lsg":k;
+  const zus=art==="O"?k.slice(5).trim():"";
+  return {k:art==="O"?"O-Ton":k,art,text:(zus?`<i>${zus}</i> `:"")+text};
+ });
+ const z=t=>`<div class="z z-${t.art}"><span class="k">${t.k}</span><div class="t">${t.text}</div></div>`;
+ const vor=bem.slice(0,m[0].index).trim();
+ let out=vor?`<div class="vor">${vor}</div>`:"";
+ const L=teile.filter(t=>t.art==="L"), SM=teile.filter(t=>t.art==="S"||t.art==="M");
+ if(L.length===1&&SM.length){
+  out+=z(L[0])+`<div class="rechts">${SM.map(z).join("")}</div>`;
+  out+=teile.filter(t=>t!==L[0]&&!SM.includes(t)).map(z).join("");
+ }else out+=teile.map(t=>z(t).replace('z-L"','z-L allein"')).join("");
+ return `<div class="g">${out}</div>`;
+}
+
 /* Bemerkung: gerendertes HTML (Lesefassung) + Quelltext-Feld zum Bearbeiten */
 const bemFelder=(i,x)=>
- `<div class="view">${x.bem||""}</div>`+
+ `<div class="view">${gliedere(x.bem)}</div>`+
  `<textarea rows="1" data-i="${i}" data-f="bem" placeholder="Bemerkung">${esc(x.bem)}</textarea>`;
 
 const aktionen=i=>
@@ -319,7 +402,7 @@ function editAus(td){
  const ta=bemFeld(td), v=td.querySelector(".view");
  td.classList.remove("edit");
  if(!ta) return;
- if(v) v.innerHTML=ta.value;                       // Lesefassung nachziehen
+ if(v) v.innerHTML=gliedere(ta.value);                       // Lesefassung nachziehen
 }
 
 tb.addEventListener("mousedown",ev=>{
