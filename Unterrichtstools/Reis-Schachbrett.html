@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reis auf dem Schachbrett</title>
+<style>
+:root {
+  --bg: #1a1a1a;
+  --panel: #262626;
+  --panel-2: #303030;
+  --text: #f2f2f2;
+  --text-soft: #b5b5b5;
+  --accent: #4da3ff;
+  --ok: #4caf50;
+  --warn: #ffb300;
+  --bad: #ef5350;
+  --sq-light: #3a3a3a;
+  --sq-dark: #2b2b2b;
+  --rice: #f3ead2;
+  --rice-edge: #c9bd9b;
+  --rice-text: #1a1a1a;
+  --logo: #888;
+  --logo-opacity: 0.4;
+  --font-base: 28px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: var(--font-base); }
+body { overflow: hidden; }
+button { font: inherit; color: var(--text); background: var(--panel-2); border: 2px solid var(--panel-2);
+  border-radius: 12px; padding: 0.3em 0.7em; cursor: pointer; min-height: 56px; touch-action: manipulation; }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+button.on { border-color: var(--warn); color: var(--warn); }
+sup { font-size: 0.6em; }
+
+#app { display: flex; gap: 2vw; height: 100vh; padding: 2vh 2vw 3vh; align-items: stretch; }
+#boardWrap { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+#board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+  width: min(94vh, 50vw); height: min(94vh, 50vw); border: 6px solid var(--panel-2); border-radius: 6px; }
+.cell { position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: flex-start;
+  font-size: clamp(11px, 1.9vh, 24px); color: var(--text-soft); cursor: pointer; }
+.cell.l { background: var(--sq-light); }
+.cell.d { background: var(--sq-dark); }
+.cell .fill { position: absolute; inset: 0; background: var(--rice); opacity: 0; transition: opacity .4s; }
+.cell .lbl { position: relative; padding: 0 0.25em 0.1em; font-weight: 600; z-index: 2; }
+.cell .nr { position: absolute; top: 0.1em; right: 0.3em; font-size: 0.8em; opacity: .55; z-index: 2; }
+.cell.visited .lbl { color: var(--rice-text); }
+.cell.visited.sparse .lbl { color: var(--text); }
+.cell.visited .nr { color: var(--rice-text); }
+.cell.visited.sparse .nr { color: var(--text-soft); }
+.cell.current { box-shadow: inset 0 0 0 5px var(--warn); }
+.grain { position: absolute; width: 9%; height: 4.5%; background: var(--rice); border: 1px solid var(--rice-edge);
+  border-radius: 50%; z-index: 1; }
+
+#side { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1.6vh; min-width: 0; }
+h1 { margin: 0; font-size: 1.35em; }
+.card { background: var(--panel); border-radius: 14px; padding: 0.6em 0.9em; }
+.card .k { color: var(--text-soft); font-size: 0.8em; }
+.big { font-size: 1.55em; font-weight: 700; line-height: 1.2; }
+.huge { font-size: 2.1em; font-weight: 800; color: var(--warn); line-height: 1.1; }
+.num { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.soft { color: var(--text-soft); }
+.bin { font-family: ui-monospace, "DejaVu Sans Mono", Menlo, monospace; font-size: 0.72em; line-height: 1.35;
+  letter-spacing: 0.02em; }
+.bin .one { color: var(--warn); }
+.bin .zero { color: var(--text-soft); opacity: .55; }
+#info { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1.6vh; overflow: auto; }
+#controls { display: flex; flex-wrap: wrap; gap: 0.4em; }
+#controls button { font-size: 0.8em; }
+
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; align-items: center;
+  justify-content: center; z-index: 20; padding: 3vh 3vw; }
+.overlay.show { display: flex; }
+.dialog { background: var(--panel); border-radius: 18px; padding: 0.7em 1.4em; width: min(1500px, 96vw);
+  max-height: 94vh; overflow: auto; }
+.dialog h2 { margin: 0 0 0.4em; font-size: 1.4em; }
+.step { border-top: 2px solid var(--panel-2); padding: 0.3em 0; font-size: 0.9em; display: grid; grid-template-columns: 1fr 1fr; gap: 1em;
+  align-items: center; }
+.step .q { font-size: 0.95em; }
+.step .a { cursor: pointer; border-radius: 12px; padding: 0.3em 0.6em; background: var(--panel-2); min-height: 2.2em;
+  display: flex; flex-direction: column; justify-content: center; }
+.step .a .hid { color: var(--text-soft); }
+.step .a .res { display: none; }
+.step.open .a .hid { display: none; }
+.step.open .a .res { display: block; }
+.step.open .a { background: transparent; }
+.dlgbar { display: flex; gap: 0.5em; justify-content: flex-end; margin-top: 0.6em; flex-wrap: wrap; }
+label.set { display: grid; grid-template-columns: 1fr 9em; gap: 0.6em; align-items: center; margin: 0.35em 0; }
+input, select { font: inherit; background: var(--panel-2); color: var(--text); border: 2px solid var(--text-soft);
+  border-radius: 10px; padding: 0.15em 0.4em; width: 100%; }
+.hint { font-size: 0.7em; color: var(--text-soft); }
+.keys { font-size: 0.62em; color: var(--text-soft); }
+
+#fi { position: fixed; right: 10px; bottom: 6px; font-size: 14px; color: var(--logo); opacity: var(--logo-opacity);
+  pointer-events: none; }
+
+@media (max-aspect-ratio: 1/1) {
+  body { overflow: auto; }
+  #app { flex-direction: column; height: auto; }
+  #board { width: 94vw; height: 94vw; }
+  :root { --font-base: 20px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="boardWrap"><div id="board" aria-label="Schachbrett"></div></div>
+  <div id="side">
+    <h1 id="title">Reis auf dem Schachbrett</h1>
+    <div id="info"></div>
+    <div id="controls">
+      <button id="bBack" title="Pfeil links">◀ Zurück</button>
+      <button id="bNext" class="primary" title="Pfeil rechts / Leertaste">Nächstes Feld ▶</button>
+      <button id="bAuto" title="A">▶▶ Automatisch</button>
+      <button id="bEnd" title="E">Auflösung</button>
+      <button id="bMode" title="D">Darstellung: Zahl</button>
+      <button id="bSet" title="S">⚙</button>
+      <button id="bReset" title="R">↺ Neu</button>
+      <button id="bFull" title="F">Vollbild</button>
+    </div>
+    <div class="keys">Tasten: → / Leertaste weiter · ← zurück · A automatisch · E Auflösung · D Darstellung · F Vollbild · Klick auf ein Feld springt dorthin</div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd"><div class="dialog">
+  <h2>Die Auflösung: alle 64 Felder</h2>
+  <div class="hint">Zuerst schätzen lassen, dann auf das graue Feld tippen (oder Leertaste).</div>
+  <div id="steps"></div>
+  <div class="dlgbar"><button id="bAll">Alles aufdecken</button><button id="bCloseEnd" class="primary">Schließen</button></div>
+</div></div>
+
+<div class="overlay" id="ovSet"><div class="dialog" style="width:min(1000px,96vw)">
+  <h2>Einstellungen</h2>
+  <label class="set">Vorlage
+    <select id="sPreset">
+      <option value="lang">Langkorn, Basmati/Jasmin (22,5 mg) – Standard</option>
+      <option value="reis">Reis, runde Werte (25 mg, 1000 Körner = 25 g)</option>
+      <option value="mittel">Mittelkorn (20 mg)</option>
+      <option value="rund">Rundkorn, Sushi (17,5 mg)</option>
+      <option value="paddy">Reis (ungeschält, Rohreis)</option>
+      <option value="weizen">Weizen (wie im Original)</option>
+      <option value="eigen">eigene Werte</option>
+    </select></label>
+  <label class="set">Getreide (Name im Text) <input id="sName"></label>
+  <label class="set">Masse eines Korns in mg <input id="sMg" type="number" step="any" min="0.1"></label>
+  <label class="set">Welternte pro Jahr in Millionen Tonnen <input id="sHarvest" type="number" step="any" min="1"></label>
+  <label class="set">Schüttdichte in t pro m³ <input id="sDens" type="number" step="any" min="0.1"></label>
+  <p class="hint">Richtwerte (gerundet, Stand etwa 2024/25): ein geschältes Reiskorn wiegt je nach Sorte etwa
+    15 bis 25 mg (Langkorn 20–25 mg, Mittelkorn 18–22 mg, Rundkorn 15–20 mg; 1000 Körner ≈ 20–25 g).
+    Eigenes Wiegen: Masse von 10 Körnern in g × 100 = mg pro Korn. die Welternte an geschältem Reis liegt bei gut 500 Millionen Tonnen pro Jahr,
+    an Rohreis bei rund 800 Millionen Tonnen. Ein Weizenkorn wiegt etwa 40 bis 50 mg, die Weizenernte liegt bei rund
+    800 Millionen Tonnen. Die Einstellungen werden im Browser gespeichert.</p>
+  <div class="dlgbar"><button id="bSetStd">Standardwerte</button><button id="bCloseSet" class="primary">Fertig</button></div>
+</div></div>
+
+<div id="fi">© Fi</div>
+
+<script>
+"use strict";
+const PRESETS = {
+  reis:   { name: "Reis",   mg: 25, harvest: 540, dens: 0.8 },
+  lang:   { name: "Reis",   mg: 22.5, harvest: 540, dens: 0.8 },
+  mittel: { name: "Reis",   mg: 20, harvest: 540, dens: 0.8 },
+  rund:   { name: "Reis",   mg: 17.5, harvest: 540, dens: 0.8 },
+  paddy:  { name: "Rohreis", mg: 28, harvest: 800, dens: 0.6 },
+  weizen: { name: "Weizen", mg: 45, harvest: 800, dens: 0.75 }
+};
+const KEY = "reisSchachbrett.v2";
+let cfg = Object.assign({ preset: "lang" }, PRESETS.lang);
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.mg) cfg = s; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+
+let field = 0;            // 0 = Start, 1..64
+let mode = 0;             // 0 Zahl, 1 Potenz, 2 Binär
+const MODES = ["Zahl", "Potenz", "Binär"];
+let autoTimer = null;
+
+/* ---------- Zahlen ---------- */
+const NNBSP = " ";
+function grp(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP); }
+function de(x, digits) { return x.toLocaleString("de-DE", { maximumSignificantDigits: digits || 3 }).replace(/\./g, NNBSP); }
+const WORDS_PL = ["", "Tausend", "Millionen", "Milliarden", "Billionen", "Billiarden", "Trillionen", "Trilliarden"];
+const WORDS_SG = ["", "Tausend", "Million", "Milliarde", "Billion", "Billiarde", "Trillion", "Trilliarde"];
+function words(x) {            // x: Number
+  if (x < 1000) return de(Math.round(x * 10) / 10, 3);
+  const g = Math.min(7, Math.floor(Math.log10(x) / 3));
+  const v = x / Math.pow(1000, g);
+  const r = Number(v.toPrecision(3));
+  return de(r, 3) + " " + (r < 2 && g > 1 ? WORDS_SG[g] : WORDS_PL[g]);
+}
+function approxWords(big) { return big < 1000n ? (mode === 0 ? "" : grp(big)) : "≈ " + words(Number(big)); }
+function pow(e) { return "2<sup>" + e + "</sup>"; }
+
+/* Masse in Gramm */
+function mass(g) {
+  if (g < 1) return de(g * 1000, 3) + " mg";
+  if (g < 1000) return de(g, 3) + " g";
+  if (g < 1e6) return de(g / 1000, 3) + " kg";
+  const t = g / 1e6;
+  if (t < 1e6) return de(t, 3) + " t";
+  return words(t) + " Tonnen";
+}
+const REFS = [  // Gramm, Singular, Plural
+  [1, "eine Büroklammer", "Büroklammern"],
+  [200, "eine Tasse Reis", "Tassen Reis"],
+  [1000, "eine Packung Reis (1 kg)", "Packungen Reis (je 1 kg)"],
+  [40e3, "ein Kind aus Klasse 5 (40 kg)", "Kinder aus Klasse 5 (je 40 kg)"],
+  [1.5e6, "ein Auto (1,5 t)", "Autos (je 1,5 t)"],
+  [6e6, "ein Elefant (6 t)", "Elefanten (je 6 t)"],
+  [25e6, "eine Lkw-Ladung (25 t)", "Lkw-Ladungen (je 25 t)"],
+  [150e6, "ein Blauwal (150 t)", "Blauwale (je 150 t)"],
+  [2e9, "ein langer Güterzug (2 000 t)", "lange Güterzüge (je 2 000 t)"],
+  [10e9, "der Eiffelturm (10 000 t)", "Eiffeltürme (je 10 000 t)"],
+  [200e9, "ein riesiges Containerschiff (200 000 t)", "riesige Containerschiffe (je 200 000 t)"],
+  [6e12, "die Cheops-Pyramide (6 Mio. t)", "Cheops-Pyramiden (je 6 Mio. t)"]
+];
+function compare(g) {
+  if (g < 1) return "leichter als eine Büroklammer (1 g)";
+  const harvestG = cfg.harvest * 1e12;
+  if (g >= harvestG * 0.01) {
+    const y = g / harvestG;
+    return y < 1 ? "≈ " + de(y * 100, 2) + " % der " + cfg.name + "ernte der ganzen Welt in einem Jahr"
+                 : "≈ " + jahre(y) + " " + cfg.name + "ernte der ganzen Welt";
+  }
+  let r = REFS[0];
+  for (const ref of REFS) if (g >= ref[0]) r = ref;
+  const f = g / r[0];
+  if (f < 1.5) return "≈ " + r[1];
+  return "≈ " + (f < 1000 ? de(Number(f.toPrecision(2)), 2) : words(f)) + " " + r[2];
+}
+function jahre(y) {
+  if (y < 1) { const m = y * 12; return m < 1 ? de(y * 365, 2) + " Tage" : de(m, 2) + " Monate"; }
+  return de(Number(y.toPrecision(3)), 3) + (y < 1.05 ? " Jahr" : " Jahre");
+}
+
+function binHTML(big, bitsShown) {
+  let s = big.toString(2).padStart(64, "0");
+  let out = "";
+  for (let i = 0; i < 64; i++) {
+    if (i === 32) out += "<br>";
+    else if (i % 8 === 0 && i) out += " ";
+    out += '<span class="' + (s[i] === "1" ? "one" : "zero") + '">' + s[i] + "</span>";
+  }
+  return out;
+}
+
+/* ---------- Brett ---------- */
+const board = document.getElementById("board");
+const cells = [];
+function rnd(seed) { let x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); }
+for (let i = 1; i <= 64; i++) {
+  const r = Math.floor((i - 1) / 8), c = (i - 1) % 8;
+  const row = 7 - r;   // Feld 1 unten links, zeilenweise nach oben
+  const el = document.createElement("div");
+  el.className = "cell " + ((r + c) % 2 === 0 ? "d" : "l");
+  el.style.gridRow = row + 1; el.style.gridColumn = c + 1;
+  el.innerHTML = '<div class="fill"></div><span class="nr">' + i + '</span><span class="lbl"></span>';
+  if (i <= 7) {     // bis 64 Körner einzeln zeichnen
+    el.classList.add("sparse");
+    const n = Math.pow(2, i - 1);
+    for (let k = 0; k < n; k++) {
+      const gr = document.createElement("div");
+      gr.className = "grain";
+      const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+      const cw = 80 / cols, ch = 58 / rows;   // Raster mit Zufallsversatz: keine Überlappung
+      gr.style.left = (8 + (k % cols) * cw + rnd(i * 100 + k) * (cw - 9)) + "%";
+      gr.style.top = (18 + Math.floor(k / cols) * ch + rnd(i * 100 + k + 50) * Math.max(0, ch - 5)) + "%";
+      gr.style.transform = "rotate(" + Math.floor(rnd(i * 7 + k) * 180) + "deg)";
+      gr.style.display = "none";
+      el.appendChild(gr);
+    }
+  }
+  el.addEventListener("click", () => { stopAuto(); field = i; render(); });
+  board.appendChild(el);
+  cells.push(el);
+}
+
+/* ---------- Anzeige ---------- */
+const info = document.getElementById("info");
+function fieldHTML(e) {         // Körner auf Feld e+1 = 2^e
+  const v = 1n << BigInt(e);
+  if (mode === 1) return pow(e);
+  if (mode === 2) return '<div class="bin">' + binHTML(v) + "</div>";
+  return grp(v);
+}
+function render() {
+  cells.forEach((el, idx) => {
+    const i = idx + 1;
+    const vis = i <= field;
+    el.classList.toggle("visited", vis);
+    el.classList.toggle("current", i === field);
+    const fill = el.querySelector(".fill");
+    if (i <= 7) {
+      el.querySelectorAll(".grain").forEach(g => g.style.display = vis ? "block" : "none");
+      fill.style.opacity = 0;
+    } else {
+      fill.style.opacity = vis ? (0.35 + 0.65 * (i - 8) / 56).toFixed(2) : 0;
+    }
+    el.querySelector(".lbl").innerHTML = vis ? (mode === 0 && i <= 14 ? grp(1n << BigInt(i - 1)) : pow(i - 1)) : "";
+  });
+
+  if (field === 0) {
+    info.innerHTML =
+      '<div class="card"><div class="big">Auf das 1. Feld kommt 1 ' + kornWort(1) + ',<br>auf jedes weitere Feld doppelt so viele wie auf das vorige.</div></div>' +
+      '<div class="card"><div class="k">Frage</div><div class="big">Wie viel ' + cfg.name + ' liegt am Ende auf dem ganzen Brett?</div>' +
+      '<div class="soft">Schätzt zuerst: eine Schubkarre? Ein Lkw? Ein Schiff?</div></div>';
+    return;
+  }
+  const e = field - 1;
+  const onField = 1n << BigInt(e);
+  const sum = (1n << BigInt(field)) - 1n;
+  const g = cfg.mg / 1000;
+  const fieldG = Number(onField) * g, sumG = Number(sum) * g;
+  let sumLine;
+  if (mode === 1) sumLine = pow(field) + " − 1";
+  else if (mode === 2) sumLine = '<div class="bin">' + binHTML(sum) + "</div>";
+  else sumLine = grp(sum);
+
+  info.innerHTML =
+    '<div class="card"><div class="k">Feld</div><div class="huge">' + field + ' <span class="soft" style="font-size:.45em">von 64</span></div></div>' +
+    '<div class="card"><div class="k">Körner auf diesem Feld</div>' +
+      '<div class="big num">' + fieldHTML(e) + '</div>' +
+      '<div class="soft num">' + (mode === 1 ? "= " + grp(onField) + " · " : "") + approxWords(onField) +
+      (mode !== 1 ? (approxWords(onField) ? " · " : "") + pow(e) : "") + '</div>' +
+      '<div class="soft">wiegt ' + mass(fieldG) + ' · ' + compare(fieldG) + '</div></div>' +
+    '<div class="card"><div class="k">Körner auf Feld 1 bis ' + field + ' zusammen</div>' +
+      '<div class="big num">' + sumLine + '</div>' +
+      '<div class="soft num">' + (mode === 1 ? "= " + grp(sum) + " · " : "") + approxWords(sum) +
+      (mode !== 1 ? (approxWords(sum) ? " · " : "") + pow(field) + " − 1" : "") + '</div>' +
+      '<div class="soft">wiegt ' + mass(sumG) + '</div></div>';
+}
+function kornWort(n) { return n === 1 ? cfg.name + "korn" : cfg.name + "körner"; }
+
+/* ---------- Auflösung ---------- */
+const stepsEl = document.getElementById("steps");
+function buildSteps() {
+  const N = (1n << 64n) - 1n;
+  const tons = Number(N) * cfg.mg / 1e9;
+  const years = tons / (cfg.harvest * 1e6);
+  const vol = tons / cfg.dens;                     // m³
+  const edge = Math.cbrt(vol);
+  const shH = vol / 15.8e9, deH = vol / 357.6e9;   // Schleswig-Holstein, Deutschland in m²
+  const countYears = Number(N) / (365.25 * 24 * 3600);
+  const steps = [
+    ["Wie viele Körner liegen insgesamt auf dem Brett?",
+      '<span class="big">' + pow(64) + " − 1</span><br><span class='num'>= " + grp(N) +
+      "</span><br><span class='soft'>≈ 18,4 Trillionen · binär 64 Einsen: die größte Zahl, die in 64 Bit passt</span>"],
+    ["Ein " + cfg.name + "korn wiegt etwa " + de(cfg.mg) + " mg (" + grp(BigInt(Math.round(1e6 / cfg.mg))) +
+      " Körner pro kg). Wie schwer ist alles zusammen?",
+      '<span class="big">≈ ' + words(tons) + " Tonnen</span><br><span class='soft'>" +
+      words(Number(N) * cfg.mg / 1e6) + " kg</span>"],
+    ["Die ganze Welt erntet heute etwa " + words(cfg.harvest * 1e6) + " Tonnen " + cfg.name + " pro Jahr. " +
+      "Wie viele Jahre hätte man die gesamte Welternte sammeln müssen (wenn sie immer so groß gewesen wäre)?",
+      '<span class="huge">≈ ' + jahre(years) + "</span><br><span class='soft'>" +
+      (years > 1 ? "Start im Jahr ≈ " + Math.round(new Date().getFullYear() - years) + " n. Chr." : "") + "</span>"],
+    ["Wie viel Platz braucht der Berg? (1 m³ " + cfg.name + " wiegt etwa " + de(cfg.dens) + " t)",
+      '<span class="big">Würfel mit ≈ ' + de(edge / 1000, 2) + " km Kantenlänge</span><br><span class='soft'>" +
+      "über ganz Schleswig-Holstein verteilt ≈ " + (shH >= 1 ? de(shH, 2) + " m" : de(shH * 100, 2) + " cm") +
+      " hoch, über ganz Deutschland ≈ " + (deH >= 1 ? de(deH, 2) + " m" : de(deH * 100, 2) + " cm") + "</span>"],
+    ["Wie lange bräuchte man, um alle Körner zu zählen, ein Korn pro Sekunde, ohne Pause?",
+      '<span class="big">≈ ' + words(countYears) + " Jahre</span><br><span class='soft'>das Weltall ist erst etwa 13,8 Milliarden Jahre alt (≈ " +
+      de(countYears / 13.8e9, 2) + "-mal so lang)</span>"]
+  ];
+  stepsEl.innerHTML = steps.map(s =>
+    '<div class="step"><div class="q">' + s[0] + '</div><div class="a"><span class="hid">? antippen zum Aufdecken</span>' +
+    '<span class="res">' + s[1] + "</span></div></div>").join("");
+  stepsEl.querySelectorAll(".step").forEach(st => st.querySelector(".a").addEventListener("click", () => st.classList.toggle("open")));
+}
+function revealNext() {
+  const st = stepsEl.querySelector(".step:not(.open)");
+  if (st) st.classList.add("open");
+}
+
+/* ---------- Steuerung ---------- */
+const $ = id => document.getElementById(id);
+function next() { if (field < 64) { field++; render(); } else { stopAuto(); openEnd(); } }
+function back() { stopAuto(); if (field > 0) { field--; render(); } }
+function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("bAuto").classList.remove("on"); } }
+function toggleAuto() {
+  if (autoTimer) { stopAuto(); return; }
+  if (field >= 64) field = 0;
+  $("bAuto").classList.add("on");
+  autoTimer = setInterval(() => { if (field >= 64) stopAuto(); else { field++; render(); } }, 650);
+}
+function openEnd() { stopAuto(); buildSteps(); $("ovEnd").classList.add("show"); }
+function closeOv() { $("ovEnd").classList.remove("show"); $("ovSet").classList.remove("show"); }
+function setMode() { mode = (mode + 1) % 3; $("bMode").textContent = "Darstellung: " + MODES[mode]; render(); }
+function fullscreen() {
+  const d = document.documentElement;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+}
+
+$("bNext").onclick = () => { stopAuto(); next(); };
+$("bBack").onclick = back;
+$("bAuto").onclick = toggleAuto;
+$("bEnd").onclick = openEnd;
+$("bMode").onclick = setMode;
+$("bReset").onclick = () => { stopAuto(); field = 0; render(); };
+$("bFull").onclick = fullscreen;
+$("bAll").onclick = () => stepsEl.querySelectorAll(".step").forEach(s => s.classList.add("open"));
+$("bCloseEnd").onclick = closeOv;
+$("ovEnd").addEventListener("click", ev => { if (ev.target.id === "ovEnd") closeOv(); });
+
+/* Einstellungen */
+function fillSet() {
+  $("sPreset").value = cfg.preset || "eigen";
+  $("sName").value = cfg.name; $("sMg").value = cfg.mg; $("sHarvest").value = cfg.harvest; $("sDens").value = cfg.dens;
+}
+function readSet() {
+  const num = (id, d) => { const v = parseFloat(String($(id).value).replace(",", ".")); return v > 0 ? v : d; };
+  cfg.name = $("sName").value.trim() || "Reis";
+  cfg.mg = num("sMg", 22.5); cfg.harvest = num("sHarvest", 540); cfg.dens = num("sDens", 0.8);
+  save(); render();
+}
+$("bSet").onclick = () => { stopAuto(); fillSet(); $("ovSet").classList.add("show"); };
+$("sPreset").onchange = () => {
+  const p = $("sPreset").value;
+  if (PRESETS[p]) { cfg = Object.assign({ preset: p }, PRESETS[p]); fillSet(); save(); render(); }
+  else { cfg.preset = "eigen"; save(); }
+};
+["sName", "sMg", "sHarvest", "sDens"].forEach(id => $(id).addEventListener("input", () => {
+  cfg.preset = "eigen"; $("sPreset").value = "eigen"; readSet();
+}));
+$("bSetStd").onclick = () => { cfg = Object.assign({ preset: "lang" }, PRESETS.lang); fillSet(); save(); render(); };
+$("bCloseSet").onclick = closeOv;
+
+document.addEventListener("keydown", ev => {
+  if (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT") return;
+  const endOpen = $("ovEnd").classList.contains("show");
+  const anyOpen = endOpen || $("ovSet").classList.contains("show");
+  const k = ev.key;
+  if (k === "Escape") { closeOv(); return; }
+  if (endOpen && (k === " " || k === "ArrowRight" || k === "Enter")) { ev.preventDefault(); revealNext(); return; }
+  if (anyOpen) return;
+  if (k === "ArrowRight" || k === " " || k === "PageDown") { ev.preventDefault(); stopAuto(); next(); }
+  else if (k === "ArrowLeft" || k === "PageUp") { ev.preventDefault(); back(); }
+  else if (k === "a" || k === "A") toggleAuto();
+  else if (k === "e" || k === "E") openEnd();
+  else if (k === "d" || k === "D") setMode();
+  else if (k === "r" || k === "R") { stopAuto(); field = 0; render(); }
+  else if (k === "f" || k === "F") fullscreen();
+  else if (k === "s" || k === "S") { fillSet(); $("ovSet").classList.add("show"); }
+});
+
+render();
+</script>
+</body>
+</html>
